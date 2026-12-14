@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Damper CSV to Plain English // Clubman Rally Guide</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            oled: '#000000',
+            panel: '#121212',
+            elevated: '#191919',
+            field: '#090909',
+            rallyYellow: '#facc15',
+            neonGreen: '#22c55e'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* High-contrast OLED dark-mode styling & crisp touch targets */
+    body {
+      background-color: #000000;
+      color: #f5f5f5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .card-oled {
+      background-color: #121212;
+      border: 1px solid #262626;
+      border-radius: 12px;
+    }
+
+    .card-sub {
+      background-color: #181818;
+      border: 1px solid #2b2b2b;
+      border-radius: 10px;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    select,
+    textarea {
+      background-color: #090909;
+      color: #f5f5f5;
+      border: 1px solid #333333;
+      border-radius: 8px;
+      transition: border-color 0.15s ease;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: #facc15;
+    }
+
+    .dropzone-active {
+      border-color: #facc15 !important;
+      background-color: rgba(250, 204, 21, 0.08) !important;
+    }
+
+    /* Custom subtle scrollbar for jargon buster & code-free tables */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0a0a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2b2b2b;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-oled text-neutral-100">
+
+  <!-- ========================================================================
+       HEADER BAR
+       ======================================================================== -->
+  <header class="bg-panel border-b border-neutral-800 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="bg-rallyYellow text-black font-mono font-extrabold text-xs px-2.5 py-1 rounded tracking-wider uppercase shrink-0">
+          Plain English
+        </span>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white leading-tight">
+            Damper CSV to Plain English
+          </h1>
+          <p class="text-xs text-neutral-400">
+            Beginner-friendly suspension telemetry translator for clubman &amp; rally crews
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="btnSampleGravel"
+          type="button"
+          class="bg-rallyYellow hover:bg-yellow-300 text-black font-semibold text-xs sm:text-sm px-3.5 py-2.5 rounded-lg transition cursor-pointer min-h-[42px]"
+        >
+          Load Sample Run (Gravel Stage)
+        </button>
+        <button
+          id="btnSampleTarmac"
+          type="button"
+          class="bg-elevated hover:bg-neutral-800 text-neutral-100 border border-neutral-700 hover:border-rallyYellow font-semibold text-xs sm:text-sm px-3.5 py-2.5 rounded-lg transition cursor-pointer min-h-[42px]"
+        >
+          Load Sample Run (Tarmac Run)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       MAIN WORKSPACE
+       ======================================================================== -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-5 flex-1 flex flex-col gap-5">
+
+    <!-- STEP 1 & STEP 2: CSV DATA + SIMPLE SETUP CONTEXT -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- STEP 1: LOAD CSV FILE OR SAMPLE -->
+      <div class="lg:col-span-5 card-oled p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-mono font-bold uppercase tracking-wider text-rallyYellow">
+              Step 1 // CSV Data
+            </span>
+            <span id="fileBadge" class="text-xs font-mono text-neutral-400">No file loaded</span>
+          </div>
+          <p class="text-xs sm:text-sm text-neutral-300 mb-3">
+            Drop a damper CSV log here or choose a file. Never used a log before? Hit one of the sample run buttons above.
+          </p>
+
+          <!-- Drag-and-drop / File Picker Zone -->
+          <div
+            id="dropZone"
+            class="border-2 border-dashed border-neutral-700 hover:border-rallyYellow rounded-xl p-4 text-center bg-field transition cursor-pointer flex flex-col items-center justify-center gap-2"
+          >
+            <input id="csvFileInput" type="file" accept=".csv,.txt" class="hidden" />
+            <svg class="w-7 h-7 text-rallyYellow" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+            </svg>
+            <div class="text-xs sm:text-sm font-medium text-neutral-200">
+              Tap to choose a <span class="text-rallyYellow font-mono">.csv</span> file or drag &amp; drop here
+            </div>
+            <div class="text-[11px] text-neutral-400">
+              Works with time (ms or s) &amp; damper travel (mm) columns
+            </div>
+          </div>
+        </div>
+
+        <!-- Column Mapping Controls (auto-populated when CSV/sample loads) -->
+        <div id="columnMapper" class="card-sub p-3 hidden">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-neutral-400 mb-2">
+            Detected CSV Columns
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="selectTimeCol" class="block text-xs text-neutral-300 mb-1">Time Column</label>
+              <select id="selectTimeCol" class="w-full px-2.5 py-2 text-xs font-mono min-h-[38px]"></select>
+            </div>
+            <div>
+              <label for="selectTravelCol" class="block text-xs text-neutral-300 mb-1">Travel (mm)</label>
+              <select id="selectTravelCol" class="w-full px-2.5 py-2 text-xs font-mono min-h-[38px]"></select>
+            </div>
+          </div>
+          <div id="parseSummaryLine" class="mt-2 text-[11px] font-mono text-neonGreen"></div>
+        </div>
+      </div>
+
+      <!-- STEP 2: SIMPLE PLAIN-LANGUAGE SETUP INPUTS -->
+      <div class="lg:col-span-7 card-oled p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-mono font-bold uppercase tracking-wider text-rallyYellow">
+              Step 2 // Car &amp; Surface Context
+            </span>
+            <span class="text-xs text-neutral-400">Helps tailor plain-English advice</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div>
+              <label for="selectCorner" class="block text-xs font-medium text-neutral-300 mb-1">
+                Corner / Position
+              </label>
+              <select id="selectCorner" class="w-full px-3 py-2 text-sm min-h-[42px]">
+                <option value="Front Left" selected>Front Left</option>
+                <option value="Front Right">Front Right</option>
+                <option value="Rear Left">Rear Left</option>
+                <option value="Rear Right">Rear Right</option>
+                <option value="General">General</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="selectSurface" class="block text-xs font-medium text-neutral-300 mb-1">
+                Surface Type
+              </label>
+              <select id="selectSurface" class="w-full px-3 py-2 text-sm min-h-[42px]">
+                <option value="Gravel / Unsealed" selected>Gravel / Unsealed</option>
+                <option value="Tarmac / Sealed">Tarmac / Sealed</option>
+                <option value="Mixed">Mixed</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="inputStaticMm" class="block text-xs font-medium text-neutral-300 mb-1">
+                Static Ride Height (mm)
+              </label>
+              <input
+                id="inputStaticMm"
+                type="number"
+                value="75"
+                step="1"
+                class="w-full px-3 py-2 text-sm font-mono min-h-[42px]"
+              />
+              <span class="text-[11px] text-neutral-400">Where the damper sits with car &amp; crew at rest</span>
+            </div>
+
+            <div>
+              <label for="inputBumpMm" class="block text-xs font-medium text-neutral-300 mb-1">
+                Bump Stop Limit (mm)
+              </label>
+              <input
+                id="inputBumpMm"
+                type="number"
+                value="140"
+                step="1"
+                class="w-full px-3 py-2 text-sm font-mono min-h-[42px]"
+              />
+              <span class="text-[11px] text-neutral-400">Compression reading where the rubber bump stop engages</span>
+            </div>
+          </div>
+
+          <div>
+            <label for="inputChangeNote" class="block text-xs font-medium text-neutral-300 mb-1">
+              What did we change / test? <span class="text-neutral-500">(optional)</span>
+            </label>
+            <input
+              id="inputChangeNote"
+              type="text"
+              placeholder='e.g., "Added 2 clicks rebound", "Softened front spring", "Baseline"'
+              class="w-full px-3 py-2 text-sm min-h-[42px]"
+            />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: COMPACT PLAIN-LANGUAGE METRIC STRIP -->
+    <section class="card-oled p-4" aria-label="Key Telemetry Numbers">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <span class="text-xs font-mono font-bold uppercase tracking-wider text-rallyYellow">
+          Step 3 // Key Numbers at a Glance
+        </span>
+        <span id="durationBadge" class="text-xs font-mono text-neutral-400">Load data to calculate</span>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div class="card-sub p-3">
+          <div class="text-[11px] text-neutral-400">Travel Used</div>
+          <div id="statSpan" class="text-base sm:text-lg font-mono font-bold text-white mt-0.5">-- mm</div>
+          <div id="statMinMax" class="text-[11px] font-mono text-neutral-400 mt-0.5">Min -- / Max --</div>
+        </div>
+
+        <div class="card-sub p-3">
+          <div class="text-[11px] text-neutral-400">Bump-Stop Gap</div>
+          <div id="statBumpGap" class="text-base sm:text-lg font-mono font-bold text-neonGreen mt-0.5">-- mm</div>
+          <div id="statBumpHits" class="text-[11px] font-mono text-neutral-400 mt-0.5">Hits: --</div>
+        </div>
+
+        <div class="card-sub p-3">
+          <div class="text-[11px] text-neutral-400">Static Offset</div>
+          <div id="statStaticOffset" class="text-base sm:text-lg font-mono font-bold text-rallyYellow mt-0.5">-- mm</div>
+          <div id="statDroopGap" class="text-[11px] font-mono text-neutral-400 mt-0.5">Min seen: -- mm</div>
+        </div>
+
+        <div class="card-sub p-3">
+          <div class="text-[11px] text-neutral-400">Fast Bump (Peak)</div>
+          <div id="statPeakBumpVel" class="text-base sm:text-lg font-mono font-bold text-white mt-0.5">-- mm/s</div>
+          <div class="text-[11px] font-mono text-neutral-400 mt-0.5">Shaft compressing</div>
+        </div>
+
+        <div class="card-sub p-3">
+          <div class="text-[11px] text-neutral-400">Fast Rebound (Peak)</div>
+          <div id="statPeakRebVel" class="text-base sm:text-lg font-mono font-bold text-white mt-0.5">-- mm/s</div>
+          <div class="text-[11px] font-mono text-neutral-400 mt-0.5">Shaft extending</div>
+        </div>
+
+        <div class="card-sub p-3">
+          <div class="text-[11px] text-neutral-400">High-Speed Share</div>
+          <div id="statHighSpeedPct" class="text-base sm:text-lg font-mono font-bold text-rallyYellow mt-0.5">--%</div>
+          <div class="text-[11px] font-mono text-neutral-400 mt-0.5">Time &ge; 100 mm/s</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: PLAIN-ENGLISH TRANSLATION & OPTIONAL AI TRANSLATOR -->
+    <section class="card-oled p-4 sm:p-5 flex flex-col gap-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-neutral-800 pb-3.5">
+        <div>
+          <span class="text-xs font-mono font-bold uppercase tracking-wider text-rallyYellow">
+            Step 4 // Plain-English Translation
+          </span>
+          <h2 id="translationHeading" class="text-base sm:text-lg font-bold text-white mt-0.5">
+            Built-In Plain-English Guide (Instant)
+          </h2>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Mode Switcher: Built-in Rule Engine vs Optional AI Translator -->
+          <div class="inline-flex rounded-lg bg-field p-1 border border-neutral-800" role="tablist">
+            <button
+              id="btnModeBuiltIn"
+              type="button"
+              class="px-3 py-1.5 rounded-md text-xs font-semibold bg-rallyYellow text-black transition cursor-pointer min-h-[34px]"
+            >
+              Built-In Guide
+            </button>
+            <button
+              id="btnModeAI"
+              type="button"
+              class="px-3 py-1.5 rounded-md text-xs font-semibold text-neutral-300 hover:text-white transition cursor-pointer min-h-[34px]"
+            >
+              AI Mechanic (Gemini)
+            </button>
+          </div>
+
+          <button
+            id="btnCopyBriefing"
+            type="button"
+            class="bg-elevated hover:bg-neutral-800 text-neonGreen border border-neonGreen/40 font-semibold text-xs px-3.5 py-2 rounded-lg transition cursor-pointer min-h-[38px]"
+          >
+            Copy Plain-English Briefing
+          </button>
+        </div>
+      </div>
+
+      <!-- COLLAPSIBLE OPTIONAL AI API KEY DRAWER -->
+      <div id="aiDrawer" class="card-sub p-3.5 hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <span class="text-xs font-mono font-bold text-rallyYellow uppercase tracking-wider">
+            Optional AI Translator Settings (Summary Only — No Raw CSV Rows Sent)
+          </span>
+          <span id="aiStatusPill" class="text-[11px] font-mono px-2 py-0.5 rounded bg-neutral-800 text-neutral-300">
+            Ready (Fallback active if no key)
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+          <div class="sm:col-span-2">
+            <label for="inputGeminiKey" class="block text-xs text-neutral-300 mb-1">
+              Gemini API Key <span class="text-neutral-500">(saved locally in browser storage)</span>
+            </label>
+            <input
+              id="inputGeminiKey"
+              type="password"
+              placeholder="Paste AIza... key (optional)"
+              autocomplete="off"
+              class="w-full px-3 py-2 text-xs font-mono min-h-[38px]"
+            />
+          </div>
+
+          <div>
+            <label for="selectGeminiModel" class="block text-xs text-neutral-300 mb-1">
+              Model
+            </label>
+            <select id="selectGeminiModel" class="w-full px-2.5 py-2 text-xs font-mono min-h-[38px]">
+              <option value="gemini-3.1-flash" selected>gemini-3.1-flash</option>
+              <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+              <option value="custom">Custom model name...</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="customModelWrap" class="mb-3 hidden">
+          <label for="inputCustomModel" class="block text-xs text-neutral-300 mb-1">
+            Custom Gemini Model ID
+          </label>
+          <input
+            id="inputCustomModel"
+            type="text"
+            placeholder="e.g., gemini-3.1-flash-lite"
+            class="w-full px-3 py-2 text-xs font-mono min-h-[38px]"
+          />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button
+              id="btnRunAITranslation"
+              type="button"
+              class="bg-rallyYellow hover:bg-yellow-300 text-black font-bold text-xs px-4 py-2 rounded-lg transition cursor-pointer min-h-[38px]"
+            >
+              Generate AI Briefing
+            </button>
+            <button
+              id="btnClearKey"
+              type="button"
+              class="bg-field hover:bg-neutral-800 text-neutral-400 hover:text-red-400 border border-neutral-800 text-xs px-3 py-2 rounded-lg transition cursor-pointer min-h-[38px]"
+            >
+              Forget Key
+            </button>
+          </div>
+          <span class="text-[11px] text-neutral-400">
+            Sends only compact summary stats &amp; setup notes
+          </span>
+        </div>
+      </div>
+
+      <!-- PLAIN-ENGLISH OUTPUT AREA -->
+      <div id="briefingContainer" class="flex flex-col gap-3">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- JARGON BUSTER FOR NEWCOMERS -->
+    <section class="card-oled p-4 sm:p-5">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <span class="text-xs font-mono font-bold uppercase tracking-wider text-rallyYellow">
+          Jargon Buster // Quick Glossary for Newbies
+        </span>
+        <span class="text-xs text-neutral-400">No engineering degree required</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div class="card-sub p-3">
+          <div class="font-bold text-rallyYellow mb-1">Travel (mm)</div>
+          <p class="text-neutral-300 leading-relaxed">
+            How far the suspension shaft slides up and down in millimetres. Bigger numbers usually mean the corner compressed upward (such as hitting a bump or landing a jump).
+          </p>
+        </div>
+
+        <div class="card-sub p-3">
+          <div class="font-bold text-rallyYellow mb-1">Shaft Speed (mm/s)</div>
+          <p class="text-neutral-300 leading-relaxed">
+            How fast the damper moves, not how far. Slow speeds (&lt;100 mm/s) come from body roll, braking dive, or gentle hills; fast speeds (&ge;100 mm/s) come from sharp bumps, ruts, or landings.
+          </p>
+        </div>
+
+        <div class="card-sub p-3">
+          <div class="font-bold text-neonGreen mb-1">Bump Stop &amp; Headroom</div>
+          <p class="text-neutral-300 leading-relaxed">
+            A firm rubber cushion that stops metal-to-metal bottoming. Headroom is how many millimetres of travel were left before hitting it—a tiny or negative gap means the corner hit hard.
+          </p>
+        </div>
+
+        <div class="card-sub p-3">
+          <div class="font-bold text-amber-400 mb-1">Bump vs. Rebound</div>
+          <p class="text-neutral-300 leading-relaxed">
+            <strong>Bump</strong> (compression) resists the wheel pushing upward; <strong>rebound</strong> (extension) controls how fast the wheel drops back down to keep contact with the gravel or tarmac.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- NON-BLOCKING TOAST MESSAGE -->
+  <div
+    id="toastMessage"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-4 right-4 max-w-sm bg-elevated text-white border border-rallyYellow border-l-4 rounded-lg px-4 py-2.5 text-xs font-mono shadow-2xl z-50 transition-all duration-200 opacity-0 translate-y-2 pointer-events-none"
+  ></div>
+
+  <script>
+    /**
+     * ========================================================================
+     * DAMPER CSV TO PLAIN ENGLISH
+     * Standalone telemetry summariser + built-in plain-English translator +
+     * optional Gemini API mechanic briefing (summary metrics only).
+     * ========================================================================
+     */
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY_API = "damper_plain_english_gemini_key_v1";
+      const STORAGE_KEY_MODEL = "damper_plain_english_gemini_model_v1";
+
+      const state = {
+        fileName: null,
+        headers: [],
+        rows: [],
+        timeCol: 0,
+        travelCol: 1,
+        points: [], // [{ tSec, mm, vel }]
+        summary: null,
+        mode: "builtin", // "builtin" | "ai"
+        aiText: "",
+        aiError: "",
+        isGeneratingAI: false
+      };
+
+      const els = {
+        btnSampleGravel: document.getElementById("btnSampleGravel"),
+        btnSampleTarmac: document.getElementById("btnSampleTarmac"),
+        dropZone: document.getElementById("dropZone"),
+        csvFileInput: document.getElementById("csvFileInput"),
+        fileBadge: document.getElementById("fileBadge"),
+        columnMapper: document.getElementById("columnMapper"),
+        selectTimeCol: document.getElementById("selectTimeCol"),
+        selectTravelCol: document.getElementById("selectTravelCol"),
+        parseSummaryLine: document.getElementById("parseSummaryLine"),
+
+        selectCorner: document.getElementById("selectCorner"),
+        selectSurface: document.getElementById("selectSurface"),
+        inputStaticMm: document.getElementById("inputStaticMm"),
+        inputBumpMm: document.getElementById("inputBumpMm"),
+        inputChangeNote: document.getElementById("inputChangeNote"),
+
+        durationBadge: document.getElementById("durationBadge"),
+        statSpan: document.getElementById("statSpan"),
+        statMinMax: document.getElementById("statMinMax"),
+        statBumpGap: document.getElementById("statBumpGap"),
+        statBumpHits: document.getElementById("statBumpHits"),
+        statStaticOffset: document.getElementById("statStaticOffset"),
+        statDroopGap: document.getElementById("statDroopGap"),
+        statPeakBumpVel: document.getElementById("statPeakBumpVel"),
+        statPeakRebVel: document.getElementById("statPeakRebVel"),
+        statHighSpeedPct: document.getElementById("statHighSpeedPct"),
+
+        translationHeading: document.getElementById("translationHeading"),
+        btnModeBuiltIn: document.getElementById("btnModeBuiltIn"),
+        btnModeAI: document.getElementById("btnModeAI"),
+        btnCopyBriefing: document.getElementById("btnCopyBriefing"),
+        aiDrawer: document.getElementById("aiDrawer"),
+        aiStatusPill: document.getElementById("aiStatusPill"),
+        inputGeminiKey: document.getElementById("inputGeminiKey"),
+        selectGeminiModel: document.getElementById("selectGeminiModel"),
+        customModelWrap: document.getElementById("customModelWrap"),
+        inputCustomModel: document.getElementById("inputCustomModel"),
+        btnRunAITranslation: document.getElementById("btnRunAITranslation"),
+        btnClearKey: document.getElementById("btnClearKey"),
+        briefingContainer: document.getElementById("briefingContainer"),
+        toastMessage: document.getElementById("toastMessage")
+      };
+
+      // ----------------------------------------------------------------------
+      // TOAST HELPER (NO alert())
+      // ----------------------------------------------------------------------
+      let toastTimer = null;
+      function showToast(text) {
+        els.toastMessage.textContent = text;
+        els.toastMessage.classList.remove("opacity-0", "translate-y-2", "pointer-events-none");
+        els.toastMessage.classList.add("opacity-100", "translate-y-0");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toastMessage.classList.add("opacity-0", "translate-y-2", "pointer-events-none");
+          els.toastMessage.classList.remove("opacity-100", "translate-y-0");
+        }, 3000);
+      }
+
+      // ----------------------------------------------------------------------
+      // SAMPLE RUN GENERATORS (GRAVEL STAGE & TARMAC RUN)
+      // ----------------------------------------------------------------------
+      function buildSampleCSV(profile) {
+        // 14 seconds at 100 Hz (1,400 rows)
+        const lines = ["time_ms,fl_damper_mm,rl_damper_mm"];
+        const dt = 0.01;
+        const n = 1400;
+        const staticMm = 75.0;
+
+        for (let i = 0; i < n; i++) {
+          const t = i * dt;
+          const timeMs = Math.round(t * 1000);
+          let fl = staticMm;
+          let rl = staticMm;
+
+          if (profile === "gravel") {
+            // Braking zone + rutted turn + crest compression spike + gravel corrugations
+            const brake = t >= 2.2 && t < 4.0 ? 32 * Math.sin(((t - 2.2) / 1.8) * Math.PI) : 0;
+            const droopDip = t >= 6.4 && t < 7.2 ? -46 * Math.sin(((t - 6.4) / 0.8) * Math.PI) : 0;
+            const landingSpike = t >= 7.2 && t < 8.1 ? 63 * Math.pow(Math.sin(((t - 7.2) / 0.9) * Math.PI), 0.7) : 0;
+            const ruts = t >= 9.0 && t < 12.2
+              ? 13 * Math.sin(2 * Math.PI * 7.8 * t) + 5 * Math.cos(2 * Math.PI * 15.5 * t)
+              : 5.5 * Math.sin(2 * Math.PI * 9.5 * t);
+            fl = Math.max(12, Math.min(143, staticMm + brake + droopDip + landingSpike + ruts));
+            rl = Math.max(18, Math.min(132, staticMm - brake * 0.5 + landingSpike * 0.7 + ruts * 0.8));
+          } else {
+            // Smooth tarmac run: firmer platform, harder braking & cornering load, cleaner surface
+            const brake = t >= 2.5 && t < 4.6 ? 26 * Math.sin(((t - 2.5) / 2.1) * Math.PI) : 0;
+            const corner = t >= 5.2 && t < 9.0 ? 19 * Math.sin(((t - 5.2) / 3.8) * Math.PI) : 0;
+            const crest = t >= 10.2 && t < 11.1 ? 24 * Math.sin(((t - 10.2) / 0.9) * Math.PI) : 0;
+            const ripple = 2.2 * Math.sin(2 * Math.PI * 6.0 * t) + 0.9 * Math.cos(2 * Math.PI * 13.0 * t);
+            fl = Math.max(36, Math.min(122, staticMm + brake + corner * 0.75 + crest + ripple));
+            rl = Math.max(40, Math.min(118, staticMm - brake * 0.35 + corner * 0.6 + crest * 0.8 + ripple * 0.8));
+          }
+
+          lines.push(`${timeMs},${fl.toFixed(2)},${rl.toFixed(2)}`);
+        }
+        return lines.join("\n");
+      }
+
+      // ----------------------------------------------------------------------
+      // CSV PARSER & SERIES BUILDER
+      // ----------------------------------------------------------------------
+      function parseCSV(text, labelName) {
+        const rawLines = text
+          .split(/\r?\n/)
+          .map(l => l.trim())
+          .filter(l => l.length > 0 && !l.startsWith("#") && !l.startsWith("//"));
+
+        if (rawLines.length < 3) {
+          throw new Error("CSV needs at least a header or a few rows of data.");
+        }
+
+        const sampleLine = rawLines[0];
+        let delim = ",";
+        if (sampleLine.includes(";") && !sampleLine.includes(",")) delim = ";";
+        else if (sampleLine.includes("\t") && !sampleLine.includes(",")) delim = "\t";
+
+        const firstCells = sampleLine.split(delim).map(c => c.trim().replace(/^"|"$/g, ""));
+        const hasHeader = firstCells.some(c => isNaN(parseFloat(c)));
+
+        const headers = hasHeader
+          ? firstCells
+          : firstCells.map((_, i) => `Column ${i + 1}`);
+
+        const startIdx = hasHeader ? 1 : 0;
+        const rows = [];
+
+        for (let i = startIdx; i < rawLines.length; i++) {
+          const cells = rawLines[i].split(delim).map(c => parseFloat(c.trim()));
+          if (cells.length >= 2 && cells.some(n => !isNaN(n))) {
+            rows.push(cells);
+          }
+        }
+
+        if (rows.length < 2) {
+          throw new Error("Could not find enough numeric rows to analyse.");
+        }
+
+        const lower = headers.map(h => h.toLowerCase());
+        let timeCol = lower.findIndex(h =>
+          h.includes("time") || h === "t" || h.includes("ms") || h.includes("sec")
+        );
+        if (timeCol === -1) timeCol = 0;
+
+        let travelCol = lower.findIndex((h, idx) =>
+          idx !== timeCol && (h.endsWith("_mm") || h.includes("mm") || h.includes("damper") || h.includes("travel") || h.includes("pos"))
+        );
+        if (travelCol === -1) {
+          travelCol = timeCol === 0 && headers.length > 1 ? 1 : 0;
+        }
+
+        state.fileName = labelName;
+        state.headers = headers;
+        state.rows = rows;
+        state.timeCol = timeCol;
+        state.travelCol = travelCol;
+
+        populateColumnSelectors();
+        recomputeAll();
+      }
+
+      function populateColumnSelectors() {
+        els.columnMapper.classList.remove("hidden");
+        els.fileBadge.textContent = state.fileName || "Loaded CSV";
+
+        els.selectTimeCol.innerHTML = "";
+        els.selectTravelCol.innerHTML = "";
+
+        state.headers.forEach((h, idx) => {
+          const optT = document.createElement("option");
+          optT.value = idx;
+          optT.textContent = h;
+          if (idx === state.timeCol) optT.selected = true;
+          els.selectTimeCol.appendChild(optT);
+
+          const optV = document.createElement("option");
+          optV.value = idx;
+          optV.textContent = h;
+          if (idx === state.travelCol) optV.selected = true;
+          els.selectTravelCol.appendChild(optV);
+        });
+      }
+
+      // ----------------------------------------------------------------------
+      // CLIENT-SIDE TELEMETRY SUMMARY EXTRACTION
+      // ----------------------------------------------------------------------
+      function computeTelemetrySummary() {
+        const tIdx = state.timeCol;
+        const vIdx = state.travelCol;
+        const timeHeader = (state.headers[tIdx] || "").toLowerCase();
+
+        const raw = [];
+        for (let i = 0; i < state.rows.length; i++) {
+          const tVal = state.rows[i][tIdx];
+          const mmVal = state.rows[i][vIdx];
+          if (!isNaN(tVal) && !isNaN(mmVal)) {
+            raw.push({ tVal, mmVal });
+          }
+        }
+
+        if (raw.length < 2) {
+          state.points = [];
+          state.summary = null;
+          return;
+        }
+
+        const rawSpan = raw[raw.length - 1].tVal - raw[0].tVal;
+        const isMs =
+          timeHeader.includes("ms") ||
+          timeHeader.includes("millis") ||
+          (!timeHeader.includes("sec") && !timeHeader.includes("_s") && rawSpan > 500);
+
+        const tStart = raw[0].tVal;
+        const scale = isMs ? 0.001 : 1.0;
+
+        const points = raw.map(item => ({
+          tSec: (item.tVal - tStart) * scale,
+          mm: item.mmVal,
+          vel: 0
+        }));
+
+        // Compute shaft velocity (mm/s) using central differences
+        for (let i = 0; i < points.length; i++) {
+          if (i > 0 && i < points.length - 1) {
+            const dt = points[i + 1].tSec - points[i - 1].tSec;
+            if (dt > 1e-6) points[i].vel = (points[i + 1].mm - points[i - 1].mm) / dt;
+          } else if (i < points.length - 1) {
+            const dt = points[i + 1].tSec - points[i].tSec;
+            if (dt > 1e-6) points[i].vel = (points[i + 1].mm - points[i].mm) / dt;
+          } else if (i > 0) {
+            const dt = points[i].tSec - points[i - 1].tSec;
+            if (dt > 1e-6) points[i].vel = (points[i].mm - points[i - 1].mm) / dt;
+          }
+        }
+
+        const staticMm = parseFloat(els.inputStaticMm.value) || 75;
+        const bumpLimitMm = parseFloat(els.inputBumpMm.value) || 140;
+
+        let minMm = Infinity;
+        let maxMm = -Infinity;
+        let sumMm = 0;
+        let minTimeSec = points[0].tSec;
+        let maxTimeSec = points[0].tSec;
+
+        let peakBumpVel = 0;       // Fastest positive (compression) mm/s
+        let peakRebVel = 0;        // Fastest negative (rebound) mm/s
+        let highSpeedSamples = 0;  // |vel| >= 100 mm/s
+        let lowSpeedSamples = 0;   // |vel| < 100 mm/s
+        let bumpStopHits = 0;      // Samples reaching within 2 mm of bump stop
+        let notableSpikeCount = 0; // Sharp shaft speed bursts >= 250 mm/s
+
+        let biggestCompressionEvent = null; // { tSec, mm, vel }
+        let deepestDroopEvent = null;       // { tSec, mm }
+
+        for (let i = 0; i < points.length; i++) {
+          const p = points[i];
+          sumMm += p.mm;
+
+          if (p.mm < minMm) {
+            minMm = p.mm;
+            deepestDroopEvent = { tSec: p.tSec, mm: p.mm };
+          }
+          if (p.mm > maxMm) {
+            maxMm = p.mm;
+          }
+          if (p.tSec < minTimeSec) minTimeSec = p.tSec;
+          if (p.tSec > maxTimeSec) maxTimeSec = p.tSec;
+
+          if (p.vel > peakBumpVel) {
+            peakBumpVel = p.vel;
+            biggestCompressionEvent = { tSec: p.tSec, mm: p.mm, vel: p.vel };
+          }
+          if (p.vel < peakRebVel) {
+            peakRebVel = p.vel;
+          }
+
+          if (Math.abs(p.vel) >= 100) {
+            highSpeedSamples++;
+          } else {
+            lowSpeedSamples++;
+          }
+
+          if (Math.abs(p.vel) >= 250) {
+            notableSpikeCount++;
+          }
+
+          if (p.mm >= bumpLimitMm - 2) {
+            bumpStopHits++;
+          }
+        }
+
+        const totalSamples = points.length;
+        const durationSec = Math.max(0.01, maxTimeSec - minTimeSec);
+        const avgMm = sumMm / totalSamples;
+        const travelSpanMm = maxMm - minMm;
+        const bumpStopClosestGapMm = bumpLimitMm - maxMm;
+        const staticOffsetAvgMm = avgMm - staticMm;
+        const highSpeedPct = (highSpeedSamples / totalSamples) * 100;
+        const lowSpeedPct = (lowSpeedSamples / totalSamples) * 100;
+
+        state.points = points;
+        state.summary = {
+          corner: els.selectCorner.value,
+          surface: els.selectSurface.value,
+          changeNote: els.inputChangeNote.value.trim(),
+          staticMm,
+          bumpLimitMm,
+          sampleCount: totalSamples,
+          durationSec: Number(durationSec.toFixed(2)),
+          minMm: Number(minMm.toFixed(1)),
+          maxMm: Number(maxMm.toFixed(1)),
+          avgMm: Number(avgMm.toFixed(1)),
+          travelSpanMm: Number(travelSpanMm.toFixed(1)),
+          staticOffsetAvgMm: Number(staticOffsetAvgMm.toFixed(1)),
+          bumpStopClosestGapMm: Number(bumpStopClosestGapMm.toFixed(1)),
+          bumpStopHits,
+          peakBumpVel: Math.round(peakBumpVel),
+          peakRebVel: Math.round(peakRebVel),
+          highSpeedPct: Number(highSpeedPct.toFixed(1)),
+          lowSpeedPct: Number(lowSpeedPct.toFixed(1)),
+          notableSpikeCount,
+          biggestCompressionEvent: biggestCompressionEvent
+            ? {
+                tSec: Number(biggestCompressionEvent.tSec.toFixed(2)),
+                mm: Number(biggestCompressionEvent.mm.toFixed(1)),
+                vel: Math.round(biggestCompressionEvent.vel)
+              }
+            : null,
+          deepestDroopEvent: deepestDroopEvent
+            ? {
+                tSec: Number(deepestDroopEvent.tSec.toFixed(2)),
+                mm: Number(deepestDroopEvent.mm.toFixed(1))
+              }
+            : null
+        };
+
+        els.parseSummaryLine.textContent =
+          `Read ${totalSamples} rows over ${durationSec.toFixed(1)}s (${timeHeader || "time"} -> ${state.headers[travelCol] || "travel"})`;
+      }
+
+      // ----------------------------------------------------------------------
+      // BUILT-IN PLAIN-ENGLISH RULE ENGINE (INSTANT, ZERO API REQUIRED)
+      // ----------------------------------------------------------------------
+      function buildBuiltInTranslation(s) {
+        if (!s) {
+          return {
+            title: "No Telemetry Loaded Yet",
+            plainMeaning: [
+              "Load a CSV file or click Load Sample Run (Gravel Stage) or Load Sample Run (Tarmac Run) at the top to see what the numbers mean in everyday road language."
+            ],
+            checkNext: [
+              "Start with a single corner (such as Front Left) and check your Static Ride Height and Bump Stop Limit."
+            ],
+            contextLine: ""
+          };
+        }
+
+        const plainMeaning = [];
+        const checkNext = [];
+
+        // 1. Travel & bump-stop assessment
+        if (s.bumpStopClosestGapMm <= 0) {
+          plainMeaning.push(
+            `The ${s.corner} damper reached or passed your ${s.bumpLimitMm} mm bump-stop mark (peaking at ${s.maxMm} mm, around ${s.biggestCompressionEvent ? s.biggestCompressionEvent.tSec + "s" : "a hard hit"}). In plain English, the corner ran out of upward travel and leaned on the bump stop.`
+          );
+          checkNext.push(
+            "Inspect the bump stop for squashing or splitting, and check whether the corner needs slightly firmer spring rate, higher static ride height, or more high-speed bump support if it happens on sharp hits."
+          );
+        } else if (s.bumpStopClosestGapMm <= 8) {
+          plainMeaning.push(
+            `Peak compression hit ${s.maxMm} mm, leaving only ${s.bumpStopClosestGapMm} mm of headroom before the ${s.bumpLimitMm} mm bump stop. You used ${s.travelSpanMm} mm of total travel across the run.`
+          );
+          checkNext.push(
+            "You are close to running out of travel on big hits. Keep an eye on heavy crests or landings—a small bump-stop cushion can be helpful, but hitting it hard repeatedly will unsettle the car."
+          );
+        } else {
+          plainMeaning.push(
+            `The ${s.corner} damper moved through a ${s.travelSpanMm} mm span (from ${s.minMm} mm to ${s.maxMm} mm) and still had ${s.bumpStopClosestGapMm} mm of margin before the ${s.bumpLimitMm} mm bump stop—so it did not bottom out.`
+          );
+          checkNext.push(
+            "You still have upward travel in reserve; focus on whether the car felt settled or skittish rather than worrying about hitting the bump stop."
+          );
+        }
+
+        // 2. Static ride height / average height shift
+        if (Math.abs(s.staticOffsetAvgMm) >= 8) {
+          const dir = s.staticOffsetAvgMm > 0 ? "higher up in compression" : "lower / more extended";
+          plainMeaning.push(
+            `Across the run, average travel sat at ${s.avgMm} mm—which is ${Math.abs(s.staticOffsetAvgMm)} mm ${dir} than your ${s.staticMm} mm static mark (often due to braking/acceleration weight transfer, fuel load, or surface profile).`
+          );
+        }
+
+        // 3. Shaft speed (low-speed vs high-speed) in plain words
+        const absPeakReb = Math.abs(s.peakRebVel);
+        if (s.highSpeedPct >= 28 || s.peakBumpVel >= 350 || absPeakReb >= 350) {
+          plainMeaning.push(
+            `The damper worked hard at high shaft speeds (${s.highSpeedPct}% of the run at or above 100 mm/s), with peak compression reaching ${s.peakBumpVel} mm/s and peak rebound hitting ${s.peakRebVel} mm/s. That points to rough ground, ruts, crests, or big landings.`
+          );
+          if (s.surface === "Gravel / Unsealed") {
+            checkNext.push(
+              `On ${s.surface}, fast shaft speeds are normal over ruts and gravel washboard—check that rebound lets the tyre drop back into hollows without feeling harsh or kicking the rear loose.`
+            );
+          } else {
+            checkNext.push(
+              `On ${s.surface}, high shaft speeds often point to a bump or kerb catching the corner—check tyre pressures and make sure high-speed damping isn't making the tyre skip.`
+            );
+          }
+        } else {
+          plainMeaning.push(
+            `Most of the run (${s.lowSpeedPct}%) stayed in slower shaft speeds below 100 mm/s (peak compression ${s.peakBumpVel} mm/s, peak rebound ${s.peakRebVel} mm/s), meaning movement was mostly smoother cornering, braking, and gentle surface changes rather than violent spikes.`
+          );
+          checkNext.push(
+            "Because shaft speeds stayed fairly moderate, small adjustments to low-speed bump or rebound clicks—paired with driver and tyre feedback—will be easy to judge."
+          );
+        }
+
+        // 4. Optional test note context
+        let contextLine = "";
+        if (s.changeNote) {
+          contextLine = `Test note logged: "${s.changeNote}" (${s.corner} · ${s.surface} · ${s.durationSec}s run). Compare this summary against your previous pass to see if peak travel or fast shaft speeds moved in the direction you wanted.`;
+        } else {
+          contextLine = `Context: ${s.corner} · ${s.surface} · ${s.durationSec}s run (${s.sampleCount} samples).`;
+        }
+
+        return {
+          title: `Plain-English Summary — ${s.corner} (${s.surface})`,
+          plainMeaning,
+          checkNext,
+          contextLine
+        };
+      }
+
+      // ----------------------------------------------------------------------
+      // UPDATE METRIC STRIP & RENDER BRIEFING
+      // ----------------------------------------------------------------------
+      function updateStatsStrip() {
+        const s = state.summary;
+        if (!s) {
+          els.durationBadge.textContent = "Load data to calculate";
+          els.statSpan.textContent = "-- mm";
+          els.statMinMax.textContent = "Min -- / Max --";
+          els.statBumpGap.textContent = "-- mm";
+          els.statBumpHits.textContent = "Hits: --";
+          els.statStaticOffset.textContent = "-- mm";
+          els.statDroopGap.textContent = "Min seen: -- mm";
+          els.statPeakBumpVel.textContent = "-- mm/s";
+          els.statPeakRebVel.textContent = "-- mm/s";
+          els.statHighSpeedPct.textContent = "--%";
+          return;
+        }
+
+        els.durationBadge.textContent = `${s.corner} · ${s.surface} · ${s.durationSec}s`;
+        els.statSpan.textContent = `${s.travelSpanMm} mm`;
+        els.statMinMax.textContent = `Min ${s.minMm} / Max ${s.maxMm}`;
+
+        els.statBumpGap.textContent = `${s.bumpStopClosestGapMm} mm`;
+        els.statBumpGap.className = `text-base sm:text-lg font-mono font-bold mt-0.5 ${
+          s.bumpStopClosestGapMm <= 0
+            ? "text-red-500"
+            : s.bumpStopClosestGapMm <= 8
+            ? "text-amber-400"
+            : "text-neonGreen"
+        }`;
+        els.statBumpHits.textContent = s.bumpStopHits > 0 ? `Near stop: ${s.bumpStopHits} pts` : "No stop contact";
+
+        const signOffset = s.staticOffsetAvgMm > 0 ? "+" : "";
+        els.statStaticOffset.textContent = `${signOffset}${s.staticOffsetAvgMm} mm`;
+        els.statDroopGap.textContent = `Avg ${s.avgMm} vs ${s.staticMm}mm`;
+
+        els.statPeakBumpVel.textContent = `+${s.peakBumpVel} mm/s`;
+        els.statPeakRebVel.textContent = `${s.peakRebVel} mm/s`;
+        els.statHighSpeedPct.textContent = `${s.highSpeedPct}%`;
+      }
+
+      function getPlainTextForClipboard() {
+        const s = state.summary;
+        if (!s) return "No damper telemetry loaded yet.";
+
+        if (state.mode === "ai" && state.aiText) {
+          return [
+            `DAMPER CSV TO PLAIN ENGLISH (AI MECHANIC BRIEFING)`,
+            `Corner: ${s.corner} | Surface: ${s.surface} | Static: ${s.staticMm}mm | Bump Stop: ${s.bumpLimitMm}mm`,
+            s.changeNote ? `Test Note: ${s.changeNote}` : "",
+            `Metrics: Travel ${s.minMm}–${s.maxMm}mm (Span ${s.travelSpanMm}mm), Bump-Stop Gap ${s.bumpStopClosestGapMm}mm, Peak Bump ${s.peakBumpVel}mm/s, Peak Rebound ${s.peakRebVel}mm/s, High-Speed ${s.highSpeedPct}%`,
+            ``,
+            state.aiText
+          ].filter(Boolean).join("\n");
+        }
+
+        const built = buildBuiltInTranslation(s);
+        return [
+          built.title,
+          built.contextLine,
+          ``,
+          `WHAT THE NUMBERS MEAN IN PLAIN ENGLISH:`,
+          ...built.plainMeaning.map(p => `- ${p}`),
+          ``,
+          `WHAT TO CHECK NEXT:`,
+          ...built.checkNext.map(c => `- ${c}`)
+        ].filter(Boolean).join("\n");
+      }
+
+      function renderBriefing() {
+        const s = state.summary;
+
+        if (state.mode === "ai") {
+          els.translationHeading.textContent = "AI Mechanic Briefing (Gemini)";
+          els.aiDrawer.classList.remove("hidden");
+
+          if (state.isGeneratingAI) {
+            els.briefingContainer.innerHTML = `
+              <div class="card-sub p-4 text-sm text-rallyYellow font-mono">
+                Asking Gemini to translate your summary metrics into plain clubman mechanic notes...
+              </div>`;
+            return;
+          }
+
+          if (state.aiText) {
+            const safeHtml = escapeHtml(state.aiText).replace(/\n/g, "<br />");
+            els.briefingContainer.innerHTML = `
+              <div class="card-sub p-4 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-mono uppercase tracking-wider text-neonGreen">AI Mechanic Notes</span>
+                  <span class="text-[11px] font-mono text-neutral-400">Summary-only prompt</span>
+                </div>
+                <div class="text-sm text-neutral-100 leading-relaxed">${safeHtml}</div>
+              </div>`;
+            return;
+          }
+
+          // Fallback notice + built-in translation when AI hasn't run or fell back
+          const built = buildBuiltInTranslation(s);
+          const fallbackBanner = state.aiError
+            ? `<div class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+                 <strong>AI fallback active:</strong> ${escapeHtml(state.aiError)} Showing the built-in plain-English guide below instead.
+               </div>`
+            : `<div class="rounded-lg border border-neutral-700 bg-field p-3 text-xs text-neutral-300">
+                 Enter an optional Gemini API key above and click <strong>Generate AI Briefing</strong>, or read the instant built-in plain-English guide below.
+               </div>`;
+
+          els.briefingContainer.innerHTML = fallbackBanner + renderBuiltInCardsHtml(built);
+          return;
+        }
+
+        // Built-in mode
+        els.translationHeading.textContent = "Built-In Plain-English Guide (Instant)";
+        els.aiDrawer.classList.add("hidden");
+        const built = buildBuiltInTranslation(s);
+        els.briefingContainer.innerHTML = renderBuiltInCardsHtml(built);
+      }
+
+      function renderBuiltInCardsHtml(built) {
+        const meaningItems = built.plainMeaning
+          .map(item => `<li class="flex gap-2.5"><span class="text-rallyYellow font-bold">•</span><span>${escapeHtml(item)}</span></li>`)
+          .join("");
+
+        const checkItems = built.checkNext
+          .map(item => `<li class="flex gap-2.5"><span class="text-neonGreen font-bold">▸</span><span>${escapeHtml(item)}</span></li>`)
+          .join("");
+
+        return `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div class="card-sub p-4">
+              <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-rallyYellow mb-2.5">
+                What the Numbers Mean in Plain English
+              </h3>
+              <ul class="space-y-2.5 text-xs sm:text-sm text-neutral-200 leading-relaxed">
+                ${meaningItems}
+              </ul>
+            </div>
+
+            <div class="card-sub p-4">
+              <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-neonGreen mb-2.5">
+                What to Check Next
+              </h3>
+              <ul class="space-y-2.5 text-xs sm:text-sm text-neutral-200 leading-relaxed">
+                ${checkItems}
+              </ul>
+            </div>
+          </div>
+          ${
+            built.contextLine
+              ? `<div class="text-xs font-mono text-neutral-400 px-1">${escapeHtml(built.contextLine)}</div>`
+              : ""
+          }`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      // ----------------------------------------------------------------------
+      // OPTIONAL GEMINI API TRANSLATOR (COMPACT SUMMARY ONLY)
+      // ----------------------------------------------------------------------
+      function getSelectedModelName() {
+        const sel = els.selectGeminiModel.value;
+        if (sel === "custom") {
+          return (els.inputCustomModel.value || "").trim() || "gemini-3.1-flash";
+        }
+        return sel;
+      }
+
+      async function runAIBriefing() {
+        const s = state.summary;
+        if (!s) {
+          showToast("Load a CSV or sample run first.");
+          return;
+        }
+
+        const apiKey = (els.inputGeminiKey.value || "").trim();
+        if (!apiKey) {
+          state.aiError = "No Gemini API key entered.";
+          els.aiStatusPill.textContent = "No key — using built-in guide";
+          renderBriefing();
+          showToast("No API key set — showing built-in plain-English guide.");
+          return;
+        }
+
+        const model = getSelectedModelName();
+        state.isGeneratingAI = true;
+        state.aiError = "";
+        els.aiStatusPill.textContent = `Calling ${model}...`;
+        renderBriefing();
+
+        const systemInstruction =
+          "You are a friendly, practical clubman rally suspension mechanic explaining damper telemetry to a newcomer in UK English ('tyre', 'colour', 'centre'). Use plain everyday words, avoid heavy maths jargon, explain what mm and mm/s mean simply, and give 2-3 calm, practical checks for the service park. Never invent numbers not in the summary.";
+
+        const compactSummaryPayload = {
+          corner: s.corner,
+          surface: s.surface,
+          change_note: s.changeNote || "None",
+          duration_s: s.durationSec,
+          static_ride_height_mm: s.staticMm,
+          bump_stop_limit_mm: s.bumpLimitMm,
+          travel_min_mm: s.minMm,
+          travel_max_mm: s.maxMm,
+          travel_span_mm: s.travelSpanMm,
+          avg_travel_mm: s.avgMm,
+          static_offset_avg_mm: s.staticOffsetAvgMm,
+          bump_stop_headroom_mm: s.bumpStopClosestGapMm,
+          near_bump_stop_samples: s.bumpStopHits,
+          peak_compression_vel_mm_per_s: s.peakBumpVel,
+          peak_rebound_vel_mm_per_s: s.peakRebVel,
+          high_speed_time_pct_ge_100mms: s.highSpeedPct,
+          low_speed_time_pct_lt_100mms: s.lowSpeedPct
+        };
+
+        const promptText =
+          "Translate this compact damper telemetry summary into a clear plain-English briefing with short headings ('In Plain English', 'What to Check Next', and 'Keep in Mind'):\n" +
+          JSON.stringify(compactSummaryPayload, null, 2);
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        try {
+          const response = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemInstruction }] },
+              contents: [{ parts: [{ text: promptText }] }]
+            })
+          });
+
+          if (!response.ok) {
+            throw new Error(`API returned HTTP ${response.status}`);
+          }
+
+          const data = await response.json();
+          const candidateText = data?.candidates?.[0]?.content?.parts
+            ?.map(p => p.text || "")
+            .join("")
+            .trim();
+
+          if (!candidateText) {
+            throw new Error("Empty response from Gemini API.");
+          }
+
+          state.aiText = candidateText;
+          state.aiError = "";
+          els.aiStatusPill.textContent = `Connected (${model})`;
+          showToast("AI plain-English briefing ready.");
+        } catch (err) {
+          state.aiText = "";
+          state.aiError = err.message || "Request failed.";
+          els.aiStatusPill.textContent = "Fallback to built-in guide";
+          showToast("AI request failed — fell back to built-in guide.");
+        } finally {
+          state.isGeneratingAI = false;
+          renderBriefing();
+        }
+      }
+
+      // ----------------------------------------------------------------------
+      // RECOMPUTE & EVENT LISTENERS
+      // ----------------------------------------------------------------------
+      function recomputeAll() {
+        computeTelemetrySummary();
+        updateStatsStrip();
+        renderBriefing();
+      }
+
+      function loadFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            parseCSV(e.target.result, file.name);
+            state.aiText = "";
+            state.aiError = "";
+            showToast(`Loaded ${file.name}`);
+          } catch (err) {
+            showToast(err.message || "Could not read CSV.");
+          }
+        };
+        reader.onerror = () => showToast("Error reading file.");
+        reader.readAsText(file);
+      }
+
+      els.btnSampleGravel.addEventListener("click", () => {
+        els.selectCorner.value = "Front Left";
+        els.selectSurface.value = "Gravel / Unsealed";
+        els.inputStaticMm.value = "75";
+        els.inputBumpMm.value = "140";
+        els.inputChangeNote.value = "Stage test — baseline gravel run";
+        parseCSV(buildSampleCSV("gravel"), "sample_gravel_stage.csv");
+        state.aiText = "";
+        state.aiError = "";
+        showToast("Loaded Sample Run (Gravel Stage)");
+      });
+
+      els.btnSampleTarmac.addEventListener("click", () => {
+        els.selectCorner.value = "Front Left";
+        els.selectSurface.value = "Tarmac / Sealed";
+        els.inputStaticMm.value = "75";
+        els.inputBumpMm.value = "140";
+        els.inputChangeNote.value = "Smooth tarmac run — +2 clicks rebound";
+        parseCSV(buildSampleCSV("tarmac"), "sample_tarmac_run.csv");
+        state.aiText = "";
+        state.aiError = "";
+        showToast("Loaded Sample Run (Tarmac Run)");
+      });
+
+      els.dropZone.addEventListener("click", () => els.csvFileInput.click());
+      els.csvFileInput.addEventListener("change", e => {
+        if (e.target.files && e.target.files[0]) {
+          loadFile(e.target.files[0]);
+          e.target.value = "";
+        }
+      });
+
+      ["dragenter", "dragover"].forEach(evt => {
+        els.dropZone.addEventListener(evt, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.dropZone.classList.add("dropzone-active");
+        });
+      });
+
+      ["dragleave", "drop"].forEach(evt => {
+        els.dropZone.addEventListener(evt, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.dropZone.classList.remove("dropzone-active");
+        });
+      });
+
+      els.dropZone.addEventListener("drop", e => {
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length > 0) loadFile(files[0]);
+      });
+
+      els.selectTimeCol.addEventListener("change", e => {
+        state.timeCol = parseInt(e.target.value, 10);
+        recomputeAll();
+      });
+
+      els.selectTravelCol.addEventListener("change", e => {
+        state.travelCol = parseInt(e.target.value, 10);
+        recomputeAll();
+      });
+
+      [els.selectCorner, els.selectSurface, els.inputStaticMm, els.inputBumpMm, els.inputChangeNote].forEach(el => {
+        el.addEventListener("input", () => {
+          if (state.rows.length > 0) {
+            recomputeAll();
+          }
+        });
+        el.addEventListener("change", () => {
+          if (state.rows.length > 0) {
+            recomputeAll();
+          }
+        });
+      });
+
+      els.btnModeBuiltIn.addEventListener("click", () => {
+        state.mode = "builtin";
+        els.btnModeBuiltIn.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-rallyYellow text-black transition cursor-pointer min-h-[34px]";
+        els.btnModeAI.className = "px-3 py-1.5 rounded-md text-xs font-semibold text-neutral-300 hover:text-white transition cursor-pointer min-h-[34px]";
+        renderBriefing();
+      });
+
+      els.btnModeAI.addEventListener("click", () => {
+        state.mode = "ai";
+        els.btnModeAI.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-rallyYellow text-black transition cursor-pointer min-h-[34px]";
+        els.btnModeBuiltIn.className = "px-3 py-1.5 rounded-md text-xs font-semibold text-neutral-300 hover:text-white transition cursor-pointer min-h-[34px]";
+        renderBriefing();
+      });
+
+      els.selectGeminiModel.addEventListener("change", () => {
+        const isCustom = els.selectGeminiModel.value === "custom";
+        els.customModelWrap.classList.toggle("hidden", !isCustom);
+        try {
+          localStorage.setItem(STORAGE_KEY_MODEL, els.selectGeminiModel.value);
+        } catch (_) {}
+      });
+
+      els.inputGeminiKey.addEventListener("change", () => {
+        try {
+          localStorage.setItem(STORAGE_KEY_API, els.inputGeminiKey.value.trim());
+        } catch (_) {}
+      });
+
+      els.btnClearKey.addEventListener("click", () => {
+        els.inputGeminiKey.value = "";
+        state.aiText = "";
+        state.aiError = "";
+        try {
+          localStorage.removeItem(STORAGE_KEY_API);
+        } catch (_) {}
+        els.aiStatusPill.textContent = "Key cleared";
+        renderBriefing();
+        showToast("Cleared saved Gemini API key.");
+      });
+
+      els.btnRunAITranslation.addEventListener("click", () => {
+        try {
+          localStorage.setItem(STORAGE_KEY_API, els.inputGeminiKey.value.trim());
+          localStorage.setItem(STORAGE_KEY_MODEL, els.selectGeminiModel.value);
+        } catch (_) {}
+        runAIBriefing();
+      });
+
+      els.btnCopyBriefing.addEventListener("click", () => {
+        const text = getPlainTextForClipboard();
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        let copied = false;
+        try {
+          copied = document.execCommand("copy");
+        } catch (_) {
+          copied = false;
+        }
+        document.body.removeChild(ta);
+        showToast(copied ? "Copied plain-English briefing to clipboard." : "Unable to copy automatically.");
+      });
+
+      // Restore saved API key & model preferences on load
+      try {
+        const savedKey = localStorage.getItem(STORAGE_KEY_API);
+        const savedModel = localStorage.getItem(STORAGE_KEY_MODEL);
+        if (savedKey) {
+          els.inputGeminiKey.value = savedKey;
+          els.aiStatusPill.textContent = "Saved key loaded";
+        }
+        if (savedModel && Array.from(els.selectGeminiModel.options).some(o => o.value === savedModel)) {
+          els.selectGeminiModel.value = savedModel;
+          els.customModelWrap.classList.toggle("hidden", savedModel !== "custom");
+        }
+      } catch (_) {}
+
+      // Initial empty/ready render
+      updateStatsStrip();
+      renderBriefing();
+    })();
+  </script>
+</body>
+</html>
