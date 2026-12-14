@@ -846,7 +846,7 @@
         };
 
         els.parseSummaryLine.textContent =
-          `Read ${totalSamples} rows over ${durationSec.toFixed(1)}s (${timeHeader || "time"} -> ${state.headers[travelCol] || "travel"})`;
+          `Read ${totalSamples} rows over ${durationSec.toFixed(1)}s (${timeHeader || "time"} -> ${state.headers[vIdx] || "travel"})`;
       }
 
       // ----------------------------------------------------------------------
@@ -1027,7 +1027,7 @@
           }
 
           if (state.aiText) {
-            const safeHtml = escapeHtml(state.aiText).replace(/\n/g, "<br />");
+            const safeHtml = formatAiText(state.aiText);
             els.briefingContainer.innerHTML = `
               <div class="card-sub p-4 space-y-2">
                 <div class="flex items-center justify-between gap-2">
@@ -1096,6 +1096,15 @@
           }`;
       }
 
+      // Escape first, then turn the model's simple Markdown into HTML
+      function formatAiText(text) {
+        return escapeHtml(text)
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/^#{1,6}\s+(.*)$/gm, '<strong class="text-rallyYellow">$1</strong>')
+          .replace(/^\s*[*-]\s+/gm, "• ")
+          .replace(/\n/g, "<br />");
+      }
+
       function escapeHtml(str) {
         return String(str)
           .replace(/&/g, "&amp;")
@@ -1153,7 +1162,7 @@
           avg_travel_mm: s.avgMm,
           static_offset_avg_mm: s.staticOffsetAvgMm,
           bump_stop_headroom_mm: s.bumpStopClosestGapMm,
-          near_bump_stop_samples: s.bumpStopHits,
+          samples_within_2mm_of_bump_stop_or_beyond: s.bumpStopHits,
           peak_compression_vel_mm_per_s: s.peakBumpVel,
           peak_rebound_vel_mm_per_s: s.peakRebVel,
           high_speed_time_pct_ge_100mms: s.highSpeedPct,
@@ -1219,9 +1228,9 @@
         const reader = new FileReader();
         reader.onload = e => {
           try {
-            parseCSV(e.target.result, file.name);
             state.aiText = "";
             state.aiError = "";
+            parseCSV(e.target.result, file.name);
             showToast(`Loaded ${file.name}`);
           } catch (err) {
             showToast(err.message || "Could not read CSV.");
@@ -1237,9 +1246,9 @@
         els.inputStaticMm.value = "75";
         els.inputBumpMm.value = "140";
         els.inputChangeNote.value = "Stage test — baseline gravel run";
-        parseCSV(buildSampleCSV("gravel"), "sample_gravel_stage.csv");
         state.aiText = "";
         state.aiError = "";
+        parseCSV(buildSampleCSV("gravel"), "sample_gravel_stage.csv");
         showToast("Loaded Sample Run (Gravel Stage)");
       });
 
@@ -1249,9 +1258,9 @@
         els.inputStaticMm.value = "75";
         els.inputBumpMm.value = "140";
         els.inputChangeNote.value = "Smooth tarmac run — +2 clicks rebound";
-        parseCSV(buildSampleCSV("tarmac"), "sample_tarmac_run.csv");
         state.aiText = "";
         state.aiError = "";
+        parseCSV(buildSampleCSV("tarmac"), "sample_tarmac_run.csv");
         showToast("Loaded Sample Run (Tarmac Run)");
       });
 
@@ -1286,22 +1295,26 @@
 
       els.selectTimeCol.addEventListener("change", e => {
         state.timeCol = parseInt(e.target.value, 10);
+        state.aiText = "";
         recomputeAll();
       });
 
       els.selectTravelCol.addEventListener("change", e => {
         state.travelCol = parseInt(e.target.value, 10);
+        state.aiText = "";
         recomputeAll();
       });
 
       [els.selectCorner, els.selectSurface, els.inputStaticMm, els.inputBumpMm, els.inputChangeNote].forEach(el => {
         el.addEventListener("input", () => {
           if (state.rows.length > 0) {
+            state.aiText = "";
             recomputeAll();
           }
         });
         el.addEventListener("change", () => {
           if (state.rows.length > 0) {
+            state.aiText = "";
             recomputeAll();
           }
         });
