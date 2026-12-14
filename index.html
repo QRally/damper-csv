@@ -444,7 +444,7 @@
         <div class="card-sub p-3">
           <div class="font-bold text-rallyYellow mb-1">Travel (mm)</div>
           <p class="text-neutral-300 leading-relaxed">
-            How far the suspension shaft slides up and down in millimetres. Bigger numbers usually mean the corner compressed upward (such as hitting a bump or landing a jump).
+            How far the suspension shaft slides up and down in millimetres. In this tool, a bigger number means the damper is more compressed (shaft pushed in) and a smaller number means it is more extended (shaft out).
           </p>
         </div>
 
@@ -875,7 +875,7 @@
             `The ${s.corner} damper reached or passed your ${s.bumpLimitMm} mm bump-stop mark (peaking at ${s.maxMm} mm, around ${s.biggestCompressionEvent ? s.biggestCompressionEvent.tSec + "s" : "a hard hit"}). In plain English, the corner ran out of upward travel and leaned on the bump stop.`
           );
           checkNext.push(
-            "Inspect the bump stop for squashing or splitting, and check whether the corner needs slightly firmer spring rate, higher static ride height, or more high-speed bump support if it happens on sharp hits."
+            "Inspect the bump stop for squashing or splitting, and check whether the corner needs slightly firmer spring rate, more static ride height (a smaller static mm reading), or more high-speed bump support if it happens on sharp hits."
           );
         } else if (s.bumpStopClosestGapMm <= 8) {
           plainMeaning.push(
@@ -895,9 +895,9 @@
 
         // 2. Static ride height / average height shift
         if (Math.abs(s.staticOffsetAvgMm) >= 8) {
-          const dir = s.staticOffsetAvgMm > 0 ? "higher up in compression" : "lower / more extended";
+          const dir = s.staticOffsetAvgMm > 0 ? "more compressed" : "more extended";
           plainMeaning.push(
-            `Across the run, average travel sat at ${s.avgMm} mm—which is ${Math.abs(s.staticOffsetAvgMm)} mm ${dir} than your ${s.staticMm} mm static mark (often due to braking/acceleration weight transfer, fuel load, or surface profile).`
+            `Across the run, average travel sat at ${s.avgMm} mm—which is ${Math.abs(s.staticOffsetAvgMm)} mm ${dir} than at your ${s.staticMm} mm static mark (often due to braking/acceleration weight transfer, fuel load, or surface profile).`
           );
         }
 
@@ -976,7 +976,7 @@
 
         const signOffset = s.staticOffsetAvgMm > 0 ? "+" : "";
         els.statStaticOffset.textContent = `${signOffset}${s.staticOffsetAvgMm} mm`;
-        els.statDroopGap.textContent = `Avg ${s.avgMm} vs ${s.staticMm}mm`;
+        els.statDroopGap.textContent = `Avg ${s.avgMm} vs ${s.staticMm}mm` + (s.staticOffsetAvgMm > 0 ? " (compressed)" : s.staticOffsetAvgMm < 0 ? " (extended)" : "");
 
         els.statPeakBumpVel.textContent = `+${s.peakBumpVel} mm/s`;
         els.statPeakRebVel.textContent = `${s.peakRebVel} mm/s`;
@@ -1147,7 +1147,7 @@
         renderBriefing();
 
         const systemInstruction =
-          "You are a friendly, practical clubman rally suspension mechanic explaining damper telemetry to a newcomer in UK English ('tyre', 'colour', 'centre'). Use plain everyday words, avoid heavy maths jargon, explain what mm and mm/s mean simply, and give 2-3 calm, practical checks for the service park. Never invent numbers not in the summary.";
+          "You are a friendly, practical clubman rally suspension mechanic explaining damper telemetry to a newcomer in UK English ('tyre', 'colour', 'centre'). Use plain everyday words, avoid heavy maths jargon, explain what mm and mm/s mean simply, and give 2-3 calm, practical checks for the service park. Never invent numbers not in the summary. Follow the SIGN_CONVENTION and WORDING RULE given with the data.";
 
         const compactSummaryPayload = {
           corner: s.corner,
@@ -1169,7 +1169,15 @@
           low_speed_time_pct_lt_100mms: s.lowSpeedPct
         };
 
+        const offset = s.staticOffsetAvgMm;
+        const conventionText = [
+          "SIGN_CONVENTION: higher_mm_means_compression = true (higher mm = damper compressed / shaft in; lower mm = damper extended / shaft out).",
+          `MEAN_OFFSET_FROM_STATIC: ${offset > 0 ? "+" : ""}${offset} mm (positive = more compressed than static; negative = more extended than static).`,
+          'WORDING RULE: Describe movement by compression vs. extension and shaft/wheel motion. Never use "lower" or "higher" by itself to describe damper travel or average position.'
+        ].join("\n");
+
         const promptText =
+          conventionText + "\n\n" +
           "Translate this compact damper telemetry summary into a clear plain-English briefing with short headings ('In Plain English', 'What to Check Next', and 'Keep in Mind'):\n" +
           JSON.stringify(compactSummaryPayload, null, 2);
 
